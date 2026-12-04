@@ -9,10 +9,9 @@ Downloads data from Databrary for use with BabyLLaVA-V2 training.
   - [Downloading](#downloading) 
   - [Using the data for training](#using-the-data-for-training)
 - [Track 2 — Raw pretraining data](#track-2--raw-pretraining-data)
-  - [Step 1 — Download raw metadata](#track-2--raw-pretraining-data)
-  - [Step 2 — Download SAYCam videos](#track-2--raw-pretraining-data)
-  - [Step 3 — Download BabyView videos](#track-2--raw-pretraining-data)
-  - [Step 4 — IMPORTANT: Split into train/val/test](#track-2--raw-pretraining-data)
+  - [Step 1 — Download videos](#track-2--raw-pretraining-data)
+  - [Step 2 — Download raw metadata](#track-2--raw-pretraining-data)
+  - [Step 3 — IMPORTANT: Split into train/val/test](#track-2--raw-pretraining-data)
 - [Download SFT data (all tracks!)](#download-sft-data-all-tracks)
 
 ## Setup
@@ -111,10 +110,28 @@ with individual data sources.
 
 ## Track 2 — Raw pretraining data
 
-`track2_download.py` downloads the raw utterance JSONs and unfiltered
-video files for both SAYCam and BabyView.
+`track2_download.py` downloads the raw metadata and unfiltered video files for both
+SAYCam and BabyView.
 
-**Step 1 — Download raw metadata** (volume 1981, folder 78240, ~3.5 GB):
+**Step 1 — Download videos**
+
+SAYCam (volume 564, 463 sessions, ~450 GB):
+
+```bash
+python track2_download.py get 564 --sessions --flat --out /path/to/saycam_videos
+```
+
+BabyView (volume 1882, 51 sessions, 16,303 files, ~342 GB):
+
+```bash
+python track2_download.py get 1882 --sessions --flat --out /path/to/babyview_videos
+```
+
+The `--flat` flag saves all files directly into the output directory with no
+subdirectory, so each file is `{out}/{video_id}.mp4`. Progress is saved continuously
+— re-run the same command to resume if interrupted.
+
+**Step 2 — Download raw metadata** (volume 1981, folder 78240, ~3.5 GB):
 
 ```bash
 python track2_download.py get 1981 78240 --out /path/to/storage
@@ -127,32 +144,10 @@ Downloads into `/path/to/storage/78240_raw_metadata/`:
 - `metadata` — participant metadata
 - `README` — PDF describing each file in detail
 
-**Step 2 — Download SAYCam videos** (volume 564, 463 sessions, ~450 GB):
+For descriptions of each file and suggestions on how to use the metadata for training,
+see `README_track2.md` in this repo.
 
-```bash
-python track2_download.py get 564 --sessions --flat --out /path/to/saycam_videos
-```
-
-The `--flat` flag saves all files directly into `/path/to/saycam_videos/` with no
-subdirectory, so each file is `/path/to/saycam_videos/{video_id}.mp4`. This lets
-`saycam_utterances.json` index directly into the downloaded files:
-
-```python
-video_path = Path("/path/to/saycam_videos") / (record["video_id"] + ".mp4")
-```
-
-Progress is saved continuously — re-run the same command to resume if interrupted.
-
-**Step 3 — Download BabyView videos** (volume 1882, 51 sessions, 16,303 files, ~342 GB):
-
-```bash
-python track2_download.py get 1882 --sessions --flat --out /path/to/babyview_videos
-```
-
-With `--flat`, each file lands at `/path/to/babyview_videos/{rec_id}.mp4` and can
-be looked up from `babyview_utterances.json` via the `video_id` field.
-
-**Step 4 — Split into train/val/test**
+**Step 3 — Split into train/val/test**
 
 `track2_split.py` cuts the raw videos into short clips using the predefined challenge
 splits. Split JSONs are downloaded automatically from Databrary on first run and
@@ -164,7 +159,7 @@ python track2_split.py babyview --video-dir /path/to/babyview_videos --out /path
 ```
 
 If you downloaded the videos manually from the Databrary UI, point `--video-dir` at
-the flat folder containing the `.mp4` files (the same layout steps 2 and 3 produce
+the flat folder containing the `.mp4` files (the same layout step 1 produces
 with `--flat`).
 
 If you also downloaded the split JSONs manually (from volume 1981, folder 78269),
