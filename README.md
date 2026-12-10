@@ -170,7 +170,7 @@ pass `--splits-dir` to skip the automatic Databrary download. The folder must co
 python track2_split.py saycam --splits-dir /path/to/splits --video-dir /path/to/saycam_videos --out /path/to/clips
 ```
 
-Clips are saved to `{out}/{train|val|test}/{saycam|babyview}/{video_stem}__{start}_{end}.mp4`.
+Clips are saved to `{out}/train/{saycam|babyview}/{video_stem}__{start}_{end}.mp4`.
 The script is resumable — already-extracted clips are skipped on re-run.
 Use `--dry-run` to preview what would be extracted without running ffmpeg.
 

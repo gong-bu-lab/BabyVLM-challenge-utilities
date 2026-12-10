@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Split downloaded raw videos into train/val/test clips.
+"""Split downloaded raw videos into train clips.
 
-Reads a predefined split JSON and uses ffmpeg to cut each video into clips
-assigned to train, val, or test.
+Reads a predefined split JSON and uses ffmpeg to cut each video into train clips.
+Clips are saved to {out}/train/{dataset}/.
 
 Usage:
     python track2_split.py saycam   --video-dir /path/to/saycam_videos   --out /path/to/output
@@ -17,17 +17,11 @@ If you already have the split JSONs locally, pass --splits-dir to skip the downl
 Expected filenames: saycam_split.json and babyview_split.json.
 
 Split JSON format:
-    {"train": {"video_id": [[start, end], ...], ...},
-     "val":   {...},
-     "test":  {...}}
+    {"train": {"video_id": [[start, end], ...], ...}, ...}
 
-Inclusive/exclusive rules:
-    - Train range [a, b]:       extract seconds a..b inclusive → ffmpeg -ss a -t (b-a+1)
-    - Val/test range [a, b]:    extract seconds (a+1)..(b-1) exclusive → ffmpeg -ss (a+1) -t (b-a-1)
-                                Skip if b - a <= 1 (empty after exclusion).
-    - Single-element [s]:       always extract exactly 1 second → ffmpeg -ss s -t 1
-                                (no boundary to exclude; the second is explicitly assigned here)
-    - Degenerate [a, a]:        val/test only; empty after exclusion → skip.
+Range rules:
+    - [a, b]: extract seconds a..b inclusive → ffmpeg -ss a -t (b-a+1)
+    - [s]:    extract exactly 1 second → ffmpeg -ss s -t 1
 """
 import argparse
 import json
@@ -49,7 +43,7 @@ SPLIT_FILE_IDS = {
 }
 SPLITS_CACHE = Path.home() / ".cache" / "databrary" / "splits"
 
-SPLITS = ["train", "val", "test"]
+SPLITS = ["train"]
 
 
 def load_env(path=HERE / ".env"):
@@ -104,30 +98,15 @@ def log(msg):
     print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
 
-def clip_range(split, entry):
-    """Return (ss, duration_secs) for ffmpeg, or None to skip.
-
-    ss and duration are floats in seconds.
-    """
+def clip_range(entry):
+    """Return (ss, duration_secs) for ffmpeg, or None to skip."""
     if len(entry) == 1:
-        # Single-element: always extract that 1 second
         return (entry[0], 1)
-
     a, b = entry[0], entry[1]
-    if split == "train":
-        # Inclusive: extract seconds a through b (b+1 exclusive in ffmpeg terms)
-        duration = b - a + 1
-        if duration <= 0:
-            return None
-        return (a, duration)
-    else:
-        # Exclusive: drop second a and second b, extract a+1 through b-1
-        ss = a + 1
-        end = b          # ffmpeg -to b = last included second is b-1
-        duration = end - ss
-        if duration <= 0:
-            return None
-        return (ss, duration)
+    duration = b - a + 1
+    if duration <= 0:
+        return None
+    return (a, duration)
 
 
 def find_video(video_dir, video_id):
@@ -192,7 +171,7 @@ def process_dataset(dataset, video_dir, out_dir, dry_run, splits_dir=None):
     for split in SPLITS:
         for video_id, ranges in splits[split].items():
             for entry in ranges:
-                r = clip_range(split, entry)
+                r = clip_range(entry)
                 if r is not None:
                     tasks.append((video_id, split, entry, r[0], r[1]))
 
@@ -234,10 +213,10 @@ def process_dataset(dataset, video_dir, out_dir, dry_run, splits_dir=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Split raw videos into train/val/test clips")
+    parser = argparse.ArgumentParser(description="Split raw videos into train clips")
     parser.add_argument("dataset", choices=["saycam", "babyview"], help="Dataset to split")
     parser.add_argument("--video-dir", required=True, help="Directory of downloaded raw videos")
-    parser.add_argument("--out", required=True, help="Output root; clips go into {out}/{split}/{dataset}/")
+    parser.add_argument("--out", required=True, help="Output root; clips go into {out}/train/{dataset}/")
     parser.add_argument("--dry-run", action="store_true", help="Print what would be extracted without running ffmpeg")
     parser.add_argument("--splits-dir", help="Directory containing saycam_split.json / babyview_split.json (skips Databrary download)")
     args = parser.parse_args()
