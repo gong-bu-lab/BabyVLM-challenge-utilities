@@ -178,15 +178,40 @@ Use `--dry-run` to preview what would be extracted without running ffmpeg.
 
 ## Download SFT data (all tracks!)
 
-The SFT fine-tuning data ([DevCV Toolbox](https://github.com/ShawnKing98/DevCV-Toolbox))
-is used for both tracks. It lives in volume 1981 as six finetune folders (SAYCam +
-BabyView, train/val/test).
+Three data sources are available. Choose one:
 
 ```bash
-python sft_download.py --out /path/to/storage
+python sft_download.py baby  --out /path/to/storage   # SAYCam + BabyView (Databrary)
+python sft_download.py ego4d --out /path/to/storage   # Ego4D (HuggingFace)
+python sft_download.py both  --out /path/to/storage   # all three sources
 ```
 
-Each folder is extracted into a `{folder_id}_{folder_name}/` subdirectory under `--out`.
-After downloading, the script automatically creates `merged_devcv/` under `--out` with one
-JSON per task×split (e.g. `compare_real_train.json`) combining SAYCam and BabyView entries,
-with image paths prefixed by their source folder so they resolve relative to `--out`.
+**`baby`** downloads SAYCam + BabyView train/val finetune folders from Databrary into
+`{folder_id}_{folder_name}/` subdirectories, then writes `merged/` combining both by
+matching filename.
+
+**`ego4d`** downloads [`wsashawn/babyllava_v2_instruction_ft_Ego4D`](https://huggingface.co/datasets/wsashawn/babyllava_v2_instruction_ft_Ego4D)
+into `ego4d/`.
+
+**`both`** downloads all sources and writes `merged/` combining SAYCam, BabyView, and
+Ego4D entries — files with the same name are concatenated; image paths are prefixed with
+their source folder so they resolve relative to `--out`.
+
+### HuggingFace credentials (`ego4d` / `both`)
+
+If the dataset is gated, log in once before running:
+
+```bash
+conda run -n databrary huggingface-cli login
+```
+
+Paste your HuggingFace access token when prompted (create one at
+[huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)). The token is
+saved to `~/.cache/huggingface/token` and reused automatically on future runs.
+
+Alternatively, set the token as an environment variable:
+
+```bash
+export HF_TOKEN=hf_...
+python sft_download.py ego4d --out /path/to/storage
+```
