@@ -131,13 +131,13 @@ The `--flat` flag saves all files directly into the output directory with no
 subdirectory, so each file is `{out}/{video_id}.mp4`. Progress is saved continuously
 — re-run the same command to resume if interrupted.
 
-**Step 2 — Download alignment metadata** (volume 1981, folder XXXXX, ~2.8 GB):
+**Step 2 — Download alignment metadata** (volume 1981, folder 78240, ~2.8 GB):
 
 ```bash
-python track2_download.py get 1981 XXXXX --out /path/to/storage
+python track2_download.py get 1981 78240 --out /path/to/storage
 ```
 
-Downloads into `/path/to/storage/XXXXX_BabyVLM_vtc_segments_v2026-12-08_alignment/`:
+Downloads into `/path/to/storage/78240_BabyVLM_vtc_segments_v2026-12-08_alignment/`:
 
 - `babyview_scores.json` / `saycam_scores.json` — PE-Core, CLIP B/16, SONAR scores per VTC segment
 - `babyview_recaptions.json` / `saycam_recaptions.json` — PLM-8B recaptions per scored segment
