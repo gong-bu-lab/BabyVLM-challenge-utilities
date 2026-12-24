@@ -140,7 +140,7 @@ python track2_download.py get 1981 XXXXX --out /path/to/storage
 Downloads into `/path/to/storage/XXXXX_BabyVLM_vtc_segments_v2026-12-08_alignment/`:
 
 - `babyview_scores.json` / `saycam_scores.json` — PE-Core, CLIP B/16, SONAR scores per VTC segment
-- `babyview_recaptions.json` — PLM-8B recaptions per scored BabyView segment
+- `babyview_recaptions.json` / `saycam_recaptions.json` — PLM-8B recaptions per scored segment
 - `babyview_status_clip.json`, `babyview_status_plm.json`, `saycam_status_*.json` — per-recording run status
 - `babyview_run_metadata.json`, `saycam_run_metadata.json` — protocol and model metadata
 - `divergence_{babyview,saycam}.json` — matched-vs-shuffled JSD divergence

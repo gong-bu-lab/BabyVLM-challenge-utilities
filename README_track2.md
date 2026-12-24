@@ -24,8 +24,7 @@ All files are JSON, keyed by `rec_id` (dict) or a flat list where noted.
 | File | Contents |
 |---|---|
 | `babyview_recaptions.json` (494 MB) | Dict `rec_id → [row, ...]`. One PLM-8B caption per scored segment. Join to scores on `segment_index`. |
-
-SAYCam recaptions are not included in this delivery.
+| `saycam_recaptions.json` (185 MB) | Same for SAYCam. |
 
 ### Run metadata and status
 
