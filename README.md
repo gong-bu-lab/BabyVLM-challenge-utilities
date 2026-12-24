@@ -131,21 +131,21 @@ The `--flat` flag saves all files directly into the output directory with no
 subdirectory, so each file is `{out}/{video_id}.mp4`. Progress is saved continuously
 — re-run the same command to resume if interrupted.
 
-**Step 2 — Download raw metadata** (volume 1981, folder 78240, ~3.5 GB):
+**Step 2 — Download alignment metadata** (volume 1981, folder XXXXX, ~2.8 GB):
 
 ```bash
-python track2_download.py get 1981 78240 --out /path/to/storage
+python track2_download.py get 1981 XXXXX --out /path/to/storage
 ```
 
-Downloads into `/path/to/storage/78240_raw_metadata/`:
+Downloads into `/path/to/storage/XXXXX_BabyVLM_vtc_segments_v2026-12-08_alignment/`:
 
-- `vtc2_whisper` — VTC/WhisperX transcripts
-- `brouhaha` — Brouhaha voice activity and speech metadata
-- `metadata` — participant metadata
-- `README` — PDF describing each file in detail
+- `babyview_scores.json` / `saycam_scores.json` — PE-Core, CLIP B/16, SONAR scores per VTC segment
+- `babyview_recaptions.json` — PLM-8B recaptions per scored BabyView segment
+- `babyview_status_clip.json`, `babyview_status_plm.json`, `saycam_status_*.json` — per-recording run status
+- `babyview_run_metadata.json`, `saycam_run_metadata.json` — protocol and model metadata
+- `divergence_{babyview,saycam}.json` — matched-vs-shuffled JSD divergence
 
-For descriptions of each file and suggestions on how to use the metadata for training,
-see `README_track2.md` in this repo.
+For full column descriptions and usage examples see `README_track2.md` in this repo.
 
 **Step 3 — Split into train/val/test**
 

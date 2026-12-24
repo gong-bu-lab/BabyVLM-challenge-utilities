@@ -1,165 +1,131 @@
-# BabyVLM (Track 2): how to use the metadata
+# BabyVLM (Track 2): semantic alignment metadata
 
-This guide explains what each file in the Track 2 download contains, what it is good for, and what to watch out
-for. The data are automatic annotations of child-worn head-camera videos (BabyView and SAYCam). No audio or video
-is included in these annotation files.
+Video–transcript alignment scores (PE-Core, CLIP B/16, SONAR) and PLM-8B recaptions for every VTC speech segment
+with a transcript — ENS `BabyVLM_vtc_segments_v2026-12-08` release (BabyView + SAYCam).
 
-| Dataset | Videos | Children | Child age (months) | Audio (h) |
-|---|---|---|---|---|
-| BabyView | 6,339 | 29 | 5.8 – 36.6 | 1,126.3 |
-| SAYCam | 1,875 | 3 | 6.0 – 31.8 | 478.4 |
-| Total | 8,214 | 32 | 5.8 – 36.6 | 1,604.7 |
+| Dataset | Recordings | VTC segments | Scored segments |
+|---|---|---|---|
+| BabyView | 6,339 | 1,206,346 | 532,597 |
+| SAYCam | 1,875 | 500,484 | 255,255 |
 
-*These counts describe the current release. They will be updated if the final Track 2 selection changes.*
+## Files
 
-## Folder structure
+All files are JSON, keyed by `rec_id` (dict) or a flat list where noted.
 
-```
-videos/
-├── metadata.csv          one row per video: child, age, sex, duration, audio path
-├── vtc2_whisper/         <rec_id>.csv: what adults say (transcribed windows of adult speech)
-│                         + CLIP scores and recaptions per window (added by another team, see below)
-├── brouhaha/             <rec_id>.csv: acoustic quality (SNR, C50) every 100 ms
-├── README
-└── SHA256SUMS            checksums: sha256sum -c SHA256SUMS
-```
+### Scores (main deliverable)
 
-Every file is named after the video it describes (`rec_id`), the same identifier as in `metadata.csv`.
-All times are in seconds from the start of the video.
+| File | Contents |
+|---|---|
+| `babyview_scores.json` (1.3 GB) | Dict `rec_id → [row, ...]`. ENS's original columns unchanged, followed by score columns below. |
+| `saycam_scores.json` (550 MB) | Same for SAYCam. |
 
-Quick start (Python):
+### Recaptions
+
+| File | Contents |
+|---|---|
+| `babyview_recaptions.json` (494 MB) | Dict `rec_id → [row, ...]`. One PLM-8B caption per scored segment. Join to scores on `segment_index`. |
+
+SAYCam recaptions are not included in this delivery.
+
+### Run metadata and status
+
+| File | Contents |
+|---|---|
+| `babyview_run_metadata.json` | List of 25 run-metadata objects (protocol, model revisions, ENS zip SHA-256, code commit). |
+| `babyview_status_clip.json` | Dict `rec_id → obj`. Per-recording CLIP-pass status: video URI, ETag, fps, frame count, code commit, timing. |
+| `babyview_status_plm.json` | Dict `rec_id → obj`. Per-recording PLM-pass status. |
+| `saycam_run_metadata.json` | List of 14 run-metadata objects. |
+| `saycam_status_clip.json` | Dict `rec_id → obj`. CLIP-pass status. |
+| `saycam_status_plm.json` | Dict `rec_id → obj`. PLM-pass status. |
+
+### Divergence
+
+| File | Contents |
+|---|---|
+| `divergence_babyview.json` | Matched-vs-shuffled JSD divergence for every score (see below). |
+| `divergence_saycam.json` | Same for SAYCam. |
+
+---
+
+## Quick start
 
 ```python
-import pandas as pd
-meta = pd.read_csv("videos/metadata.csv")
-rec = meta.rec_id[0]
-tx = pd.read_csv(f"videos/vtc2_whisper/{rec}.csv")     # transcribed windows
-bh = pd.read_csv(f"videos/brouhaha/{rec}.csv")         # SNR / C50 every 100 ms
+import json
+
+scores   = json.load(open("babyview_scores.json"))
+captions = json.load(open("babyview_recaptions.json"))
+
+rec_id = next(iter(scores))
+segs   = scores[rec_id]          # list of dicts, one per VTC segment
+caps   = captions[rec_id]        # list of dicts, one per scored segment
+
+# Join on segment_index
+cap_by_idx = {r["segment_index"]: r for r in caps}
+for seg in segs:
+    if seg["segment_status"] == "ok":
+        cap = cap_by_idx[seg["segment_index"]]
+        print(seg["automatic_transcription"], "→", cap["recaption"])
 ```
 
 ---
 
-## 1. metadata.csv: who and when
+## Score columns (appended to ENS's original columns)
 
-| Column | Description |
+| Column | Meaning |
 |---|---|
-| rec_id | video identifier (file name in the other folders) |
-| corpus | BabyView or SAYCam |
-| child_id | child identifier within the dataset |
-| age_mo | child age at the recording (months, 2 decimals) |
-| child_sex | male / female, from the dataset metadata |
-| duration_s | video duration (s) |
-| path | audio file (WAV, 16 kHz), relative to the audio folder: `<corpus>/<child_id>/<file>.wav` |
+| `segment_index` | 0-based row number in ENS's file |
+| `segment_status` | `ok`, or `empty_transcript` (not scored; all fields below blank) |
+| `frame_timestamps_s` | JSON list: presentation times (s) of the 8 frames used for PE-Core/CLIP |
+| `{pe_core,clip_b16}_score` | Mean of the 8 per-frame cosines (matched transcript) |
+| `{pe_core,clip_b16}_frame_scores` | JSON list: the 8 per-frame cosines |
+| `{pe_core,clip_b16}_shuffled_score`, `..._shuffled_frame_scores` | Same with the shuffled partner's transcript |
+| `{pe_core,clip_b16}_pooled_score`, `..._pooled_shuffled_score` | Cosine of the mean frame embedding, matched / shuffled |
+| `{pe_core,clip_b16}_text_tokens` | Transcript length in model tokens |
+| `{pe_core,clip_b16}_text_truncated` | 1 if transcript was truncated to fit the model's context |
+| `shuffled_partner` | `<rec_id>#<segment_index>` of the derangement partner |
+| `plm_vqa_score`, `plm_vqa_shuffled_score` | Blank in this release (not computed) |
+| `sonar_sts_score`, `sonar_sts_shuffled_score` | SONAR cosine between transcript and recaption, matched / shuffled |
+| `video_overrun_s` | Seconds by which the segment end exceeds the last video frame |
 
-**Use it to**
+Recaption columns: `rec_id`, `segment_index`, `start_s`, `end_s`, `recaption`,
+`plm_frame_timestamps_s` (JSON list of frame times PLM saw), `recaption_attempts`.
 
-- split or balance the data by child, age or corpus (e.g. age bins, held-out children);
-- link annotations to the original videos or audio files.
+---
 
-**Watch out**
+## What was computed
 
-- SAYCam has only 3 children, with many videos each: split by child, not by video, to avoid leakage.
-- 29 BabyView videos exist in two versions (original and `_rotated`, 6.2 h in total). Both are kept: drop one of
-  each pair if you need unique content.
-- `path` is relative: prefix it with the location of your audio copy.
+- **Segments:** one per row of ENS's VTC CSVs (`start_s`–`end_s`). Only rows with a non-empty
+  `automatic_transcription` are scored. KCHI rows and rows without words keep their row with
+  `segment_status = empty_transcript` and blank score fields.
+- **PE-Core (`PE-Core-bigG-14-448`) and CLIP (`ViT-B-16-quickgelu`, openai):** 8 evenly spaced frames per
+  segment including both ends. `*_score` = mean of 8 per-frame cosines; `*_pooled_score` = cosine of the
+  L2-normalised mean frame embedding.
+- **PLM-8B recaption (`facebook/Perception-LM-8B`):** "Describe in detail what is happening in this video.",
+  temperature 0.6, max 256 tokens, up to 32 frames.
+- **SONAR (`text_sonar_basic_encoder`, `eng_Latn`):** cosine between transcript and recaption embeddings.
+- **Shuffled baseline:** each score also computed with a different segment's transcript (seeded derangement,
+  seed 42, within-corpus, text-only segments).
 
-## 2. vtc2_whisper/: what adults say
+## Matched-vs-shuffled divergence (JSD)
 
-How it was made: the Voice Type Classifier (VTC 2.2) detects who speaks: key child (KCHI), other children (OCH),
-female adult (FEM), male adult (MAL). Adult segments (FEM + MAL) are grouped into windows of at most 30 s and
-transcribed with Whisper large-v3, language set to English, then word-aligned with WhisperX.
-One row per window, sorted by time.
+| | BabyView | SAYCam |
+|---|---|---|
+| PE-Core, pooled | 0.0431 [0.0426, 0.0435] | 0.0500 [0.0490, 0.0509] |
+| CLIP B/16, per frame | 0.0096 [0.0097, 0.0101] | 0.0156 [0.0153, 0.0158] |
+| SONAR similarity | 0.0043 [0.0041, 0.0045] | 0.0064 [0.0059, 0.0067] |
 
-| Column | Description |
-|---|---|
-| start_s, end_s | window start and end (s) |
-| automatic_transcription | transcript of the window |
-| transcription_confidence_score | mean word-alignment score of the window (0 to 1) |
-| speaker | VTC voice type with the most words in the window: FEM, MAL, KCHI or OCH (empty when no word could be aligned) |
+Segment-level transcripts are short (median 4 words), so signal is weaker than on 30 s windows.
 
-**Use it to**
+## Caveats
 
-- get speech addressed to or heard by the child, aligned in time with the video;
-- pair what is said with what is seen (e.g. frames between `start_s` and `end_s`).
+- **Overlapping segments:** VTC labels each voice separately; segments can overlap and are scored independently.
+- **Video overrun:** audio times can outlast the video; frames past the end are clamped to the last frame.
+- **Very short segments:** 11,102 text segments are shorter than 0.3 s — 8 frames may all be the same frame.
+- **Empty recaptions:** 956 segments (0.12%) have blank recaptions after 3 PLM attempts; their `sonar_sts_*` is blank.
 
-**Filtering tips**
+## Provenance
 
-```python
-tx = tx[tx.transcription_confidence_score >= 0.5]      # keep the more reliable windows
-tx = tx[tx.speaker.isin(["FEM", "MAL"])]                # adult windows only (drops ~4 % KCHI/OCH windows)
-```
-
-**Watch out**
-
-- **Adult speech only.** The key child's own speech is not transcribed on purpose. Key-child words that fall
-  inside an adult window are kept; about 4 % of the windows have `speaker = KCHI` (see the filter above).
-- **Windows are not utterances.** A window can hold several sentences and the short pauses between them
-  (up to 30 s). If you need shorter units (e.g. for a text encoder with a length limit), split the transcript or
-  use a shorter time span around the frames of interest.
-- **No quality filter was applied.** Whisper can hallucinate on noise or music (typical outputs: "Thank you for
-  watching", "Subtitles by…"). Use the confidence score and simple text filters if needed.
-- **The score is not a correctness guarantee.** It measures how well the words align with the audio; short
-  sounds ("Ah!", "Uh-huh") can get high scores.
-- Transcription is forced to English: the few non-English passages left are transcribed (or translated) as English.
-
-## 3. CLIP scores and recaptions (added by another team)
-
-These columns are added to the existing `vtc2_whisper/<rec_id>.csv` files, so they share the same windows
-(`start_s`, `end_s`) as the transcripts.
-
-| Column | Description |
-|---|---|
-| *to be completed* | CLIP score: similarity between the window's transcript and the video frames (model, frames used and score definition to be added) |
-| *to be completed* | recaption: automatic description of the visual scene (model and prompt to be added) |
-
-**Use it to** *(to be completed)*
-
-- select windows where speech and image match (high CLIP score);
-- use the recaptions as an additional text description of the scene.
-
-**Watch out** *(to be completed)*
-
-## 4. brouhaha/: acoustic quality
-
-Brouhaha estimates, every 100 ms over the whole video, the signal-to-noise ratio and the room reverberation.
-
-| Column | Description |
-|---|---|
-| time_s | start of the 100 ms frame (s) |
-| snr_db | signal-to-noise ratio (dB): higher = speech louder than the background |
-| c50_db | C50 room clarity (dB): higher = less reverberation |
-
-**Use it to**
-
-- select or weight clean speech, e.g. windows whose mean SNR is high;
-- compare recording conditions across videos, children or ages.
-
-```python
-win = tx.iloc[0]
-frames = bh[(bh.time_s >= win.start_s) & (bh.time_s < win.end_s)]
-mean_snr = frames.snr_db.mean()                         # SNR of one transcribed window
-```
-
-**Watch out**
-
-- **Values cover the whole recording, speech and non-speech.** Averages over a whole video mix in silence and
-  noise: compute them over speech only, e.g. inside the `vtc2_whisper` windows as above.
-- Key-child speech usually has a lower SNR than adult speech: compare like with like.
-
-## How the videos were selected
-
-Byte-identical duplicates and videos shorter than 1 minute were removed beforehand. Then:
-
-1. **1st language filter (BabyView):** videos from households where English was not the dominant language were
-   removed (80 % threshold on the caregivers' reported metadata; n = 642).
-2. **2nd language filter:** VTC + Whisper large-v3 (no language prior) on the speech of each video; videos with less
-   than 80 % of their speech detected as English were removed (BabyView n = 393, SAYCam n = 5).
-3. **Privacy filter (SAYCam):** videos tagged *Privacy Concern (verified)* on Databrary were removed (n = 5).
-4. **No adult speech:** videos in which VTC found no adult speech were removed (n = 4).
-
-*This section will be updated if the final Track 2 selection uses different filters.*
-
-## Data use
-
-The annotations derive from recordings shared under the BabyView and SAYCam (Databrary) agreements. Use them only
-within the Track 2 project and do not redistribute them.
+- **Code:** `ego_collection/semantic_alignment/` on branch `unified-babyvlm-challenge` of fairinternal/babyvlm.
+- **Input:** `BabyVLM_vtc_segments_v2026-12-08.zip`, SHA-256
+  `dbf7046fcc4a37b0dcde352eba001896fdcbf6709ef8a30adfbdf822e84de9fc`.
+- **Contact:** Dongyan Lin.
